@@ -15,7 +15,7 @@ extra-doc-files:    CHANGELOG.md
 
 common properties
     default-language:   Haskell2010
-    build-depends:      base ==4.17.0.0
+    build-depends:      base >=4.17 && <5
                       , mtl
                       , containers
 
@@ -45,9 +45,11 @@ test-suite brainfck-interpreter-test
     hs-source-dirs:   test
     main-is:          Spec.hs
     other-modules:    SpecHelper
+                    , Generators
                     , Brainfck.ProgramSpec
+                    , Brainfck.ProgramStateSpec
                     , Brainfck.InterpreterSpec
-    build-depends:    hspec 
-                    , hspec-discover
+    build-tool-depends: hspec-discover:hspec-discover
+    build-depends:    hspec
                     , QuickCheck
                     , brainfck-interpreter

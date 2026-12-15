@@ -1,42 +1,57 @@
-module Brainfck.ProgramSpec where
+module Brainfck.ProgramSpec (spec) where
 
-import SpecHelper
-
-import Data.Char
 import Data.Either (isLeft, isRight)
+
+import Generators
+import SpecHelper
 
 import Brainfck.Program
 
 spec :: Spec
-spec = do
-  describe "Brainfck.Program" $ do
-    context "valid instruction chars" $ do
-      prop "should be able to parse a program" $ do
-        forAll validInstructionSetGen $ do
-          \instructions ->
-            parseProgram instructions `shouldSatisfy` isRight
-    
-    context "invalid instruction chars" $ do
-      prop "should be able to fail parsing" $ do
-        forAll invalidInstructionSetGen $ do
-          \instructions ->
-            parseProgram instructions `shouldSatisfy` isLeft
+spec = describe "Brainfck.Program" $ do
+  describe "parseProgram" $ do
+    context "com instruções válidas e colchetes balanceados" $ do
+      prop "aceita o programa" $
+        forAll balancedProgramGen $ \src ->
+          parseProgram src `shouldSatisfy` isRight
 
-instructionChars :: [Char]
-instructionChars = ['+', '-', '<', '>', '.', ',', '[', ']']
+      it "aceita o programa vazio" $
+        parseProgram "" `shouldSatisfy` isRight
 
-invalidChars :: [Char]
-invalidChars = filter (`notElem` instructionChars) $ map chr [0 .. 128]
+      it "aceita laços aninhados" $
+        parseProgram "+[-[>+<]>[<+>-]]." `shouldSatisfy` isRight
 
-charSetGen :: Int -> [Char] -> Gen [Char]
-charSetGen size = vectorOf size . elements
+    context "com caracteres que não são instruções (comentários)" $ do
+      prop "trata um programa só de comentários como vazio" $
+        forAll commentGen $ \src ->
+          parseProgram src === parseProgram ""
 
-validInstructionSetGen :: Gen [Char]
-validInstructionSetGen = do
-  size <- choose (1, 50)
-  charSetGen size instructionChars
+      prop "ignora os comentários e mantém as instruções" $
+        forAll balancedProgramGen $ \src ->
+          forAll (withComments src) $ \commented ->
+            parseProgram commented === parseProgram src
 
-invalidInstructionSetGen :: Gen [Char]
-invalidInstructionSetGen = do
-  size <- choose (1, 50)
-  charSetGen size invalidChars
+      it "ignora um caractere no meio das instruções" $
+        parseProgram "+x-" `shouldBe` parseProgram "+-"
+
+      it "ignora espaços, quebras de linha e texto" $
+        parseProgram "+ soma um\n[ laço ] fim" `shouldBe` parseProgram "+[]"
+
+      prop "continua rejeitando colchetes desbalanceados" $
+        forAll unbalancedProgramGen $ \src ->
+          forAll (withComments src) $ \commented ->
+            parseProgram commented `shouldSatisfy` isLeft
+
+    context "com colchetes desbalanceados" $ do
+      prop "rejeita o programa" $
+        forAll unbalancedProgramGen $ \src ->
+          parseProgram src `shouldSatisfy` isLeft
+
+      it "rejeita '[' sem fechamento" $
+        parseProgram "[[]" `shouldSatisfy` isLeft
+
+      it "rejeita ']' sem abertura" $
+        parseProgram "[]]" `shouldSatisfy` isLeft
+
+      it "rejeita ']' antes do '[' correspondente" $
+        parseProgram "][" `shouldSatisfy` isLeft

@@ -21,3 +21,5 @@ cabal.project.local
 cabal.project.local~
 .HTF/
 .ghc.environment.*
+# hspec --failure-report (make test-rerun)
+.hspec-failures
